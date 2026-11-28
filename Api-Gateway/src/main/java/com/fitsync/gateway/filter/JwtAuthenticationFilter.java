@@ -64,19 +64,23 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
                 return exchange.getResponse().setComplete();
             }
 
-            final String userRole = role.toUpperCase();
-            // ADMIN-only operations
+            final String userRole = role.trim().toUpperCase();
+
+            String normalizedRole = userRole.startsWith("ROLE_")
+                    ? userRole.substring(5)
+                    : userRole;
             boolean adminOnly =
                     method.equals("DELETE")
                     || (method.equals("POST")
-                        && path.equals("/api/membership-plans"))
+                        && (path.equals("/api/membership-plans")
+                            || path.equals("/api/trainers")
+                            || path.equals("/api/trainer-assignments")))
                     || (method.equals("PUT")
-                        && path.startsWith("/api/membership-plans/"))
-                    || (method.equals("DELETE")
-                        && path.startsWith("/api/membership-plans/"));
-
+                        && (path.startsWith("/api/membership-plans/")
+                            || path.startsWith("/api/trainers/")
+                            || path.startsWith("/api/trainer-assignments/")));
             // Reject non-admin users from admin-only operations
-            if (adminOnly && !role.equals("ADMIN")) {
+            if (adminOnly && !normalizedRole.equals("ADMIN")) {
                 exchange.getResponse()
                         .setStatusCode(HttpStatus.FORBIDDEN);
                 return exchange.getResponse().setComplete();

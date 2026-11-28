@@ -38,6 +38,14 @@ public class GatewayConfig {
             .route("attendance-service", r -> r
                 .path("/api/attendance/**")
                 .uri("lb://ATTENDANCE-SERVICE"))
+            
+            .route("trainer-service", r -> r
+            	    .path("/api/trainers/**")
+            	    .uri("lb://TRAINER-SERVICE"))
+
+            	.route("trainer-assignment-service", r -> r
+            	    .path("/api/trainer-assignments/**")
+            	    .uri("lb://TRAINER-SERVICE"))
 
             .build();
     }
