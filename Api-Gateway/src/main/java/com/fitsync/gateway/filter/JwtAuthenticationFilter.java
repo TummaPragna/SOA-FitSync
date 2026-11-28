@@ -1,7 +1,7 @@
+
 package com.fitsync.gateway.filter;
 
-import java.nio.charset.StandardCharsets;
-
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -10,60 +10,93 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import com.fitsync.gateway.service.JwtValidationService;
+
 import reactor.core.publisher.Mono;
 
 @Component
 public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
-    private final String secret = "FitSyncSuperSecretKeyForJWTAuthentication2026FitSync";
+    @Autowired
+    private JwtValidationService jwtValidationService;
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+    public Mono<Void> filter(
+            ServerWebExchange exchange,
+            GatewayFilterChain chain) {
 
-        String path = exchange.getRequest().getURI().getPath();
+        String path = exchange.getRequest()
+                .getURI()
+                .getPath();
 
-        // Public APIs
-        if (path.equals("/api/auth/register") ||
-            path.equals("/api/auth/login")) {
+        String method = exchange.getRequest()
+                .getMethod()
+                .name();
 
+        // Allow public authentication endpoints
+        if (path.equals("/api/auth/register")
+                || path.equals("/api/auth/login")) {
             return chain.filter(exchange);
         }
 
+        // Read Authorization header
         String authHeader = exchange.getRequest()
                 .getHeaders()
                 .getFirst(HttpHeaders.AUTHORIZATION);
 
-        // Check Authorization header
+        // Check token
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+            exchange.getResponse()
+                    .setStatusCode(HttpStatus.UNAUTHORIZED);
             return exchange.getResponse().setComplete();
         }
 
-        String token = authHeader.substring(7);
-
         try {
+            String token = authHeader.substring(7);
 
-            Claims claims = Jwts.parser()
-                    .verifyWith(
-                        Keys.hmacShaKeyFor(
-                            secret.getBytes(StandardCharsets.UTF_8)
-                        )
-                    )
-                    .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
+            // Validate JWT
+            String email = jwtValidationService.extractEmail(token);
+            String role = jwtValidationService.extractRole(token);
 
-            // Token is valid
-            exchange.getAttributes().put("username", claims.getSubject());
+            if (email == null || role == null) {
+                exchange.getResponse()
+                        .setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
+            }
 
-            return chain.filter(exchange);
+            final String userRole = role.toUpperCase();
+            // ADMIN-only operations
+            boolean adminOnly =
+                    method.equals("DELETE")
+                    || (method.equals("POST")
+                        && path.equals("/api/membership-plans"))
+                    || (method.equals("PUT")
+                        && path.startsWith("/api/membership-plans/"))
+                    || (method.equals("DELETE")
+                        && path.startsWith("/api/membership-plans/"));
+
+            // Reject non-admin users from admin-only operations
+            if (adminOnly && !role.equals("ADMIN")) {
+                exchange.getResponse()
+                        .setStatusCode(HttpStatus.FORBIDDEN);
+                return exchange.getResponse().setComplete();
+            }
+
+            // Add authenticated user information
+            ServerWebExchange mutatedExchange = exchange.mutate()
+                    .request(exchange.getRequest().mutate()
+                            .headers(headers -> {
+                                headers.set("X-Authenticated-User", email);
+                                headers.set("X-Authenticated-Role", userRole);
+                            })
+                            .build())
+                    .build();
+
+            return chain.filter(mutatedExchange);
 
         } catch (Exception e) {
-
-            exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+            exchange.getResponse()
+                    .setStatusCode(HttpStatus.UNAUTHORIZED);
             return exchange.getResponse().setComplete();
         }
     }

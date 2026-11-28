@@ -1,8 +1,12 @@
+
 package com.fitsync.member.service;
 
 import com.fitsync.member.entity.Member;
 import com.fitsync.member.repository.MemberRepository;
+
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -26,13 +30,21 @@ public class MemberService {
     public Member getMemberById(Long id) {
         return memberRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Member not found"));
+                    new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Member not found"
+                    )
+                );
     }
 
     public Member getMemberByUserId(Long userId) {
         return memberRepository.findByUserId(userId)
                 .orElseThrow(() ->
-                        new RuntimeException("Member not found"));
+                    new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Member not found"
+                    )
+                );
     }
 
     public Member updateMember(Long id, Member updatedMember) {
@@ -50,6 +62,14 @@ public class MemberService {
     }
 
     public void deleteMember(Long id) {
+
+        if (!memberRepository.existsById(id)) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Member not found"
+            );
+        }
+
         memberRepository.deleteById(id);
     }
 }

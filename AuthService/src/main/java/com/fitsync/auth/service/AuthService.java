@@ -1,3 +1,4 @@
+
 package com.fitsync.auth.service;
 
 import com.fitsync.auth.dto.AuthResponse;
@@ -33,17 +34,14 @@ public class AuthService {
             throw new RuntimeException("Email already registered");
         }
 
-        String role = request.getRole();
-
-        if (role == null || role.isBlank()) {
-            role = "MEMBER";
-        }
+        // Public registration always creates MEMBER accounts
+        String role = "MEMBER";
 
         User user = new User(
                 request.getName(),
                 request.getEmail(),
                 passwordEncoder.encode(request.getPassword()),
-                role.toUpperCase()
+                role
         );
 
         userRepository.save(user);
