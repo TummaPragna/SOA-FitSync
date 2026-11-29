@@ -1,0 +1,102 @@
+
+services:
+
+  eureka-server:
+    build:
+      context: ./Eureka-Server
+    container_name: fitsync-eureka
+    ports:
+      - "8762:8761"
+    restart: unless-stopped
+
+  auth-service:
+    build:
+      context: ./AuthService
+    container_name: fitsync-auth
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}"
+      SPRING_DATASOURCE_USERNAME: "${DB_USERNAME}"
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD}"
+      JWT_SECRET: "${JWT_SECRET}"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8761/eureka/"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      - eureka-server
+    restart: unless-stopped
+
+  member-service:
+    build:
+      context: ./MemberService
+    container_name: fitsync-member
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}"
+      SPRING_DATASOURCE_USERNAME: "${DB_USERNAME}"
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD}"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8761/eureka/"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      - eureka-server
+    restart: unless-stopped
+
+  subscription-service:
+    build:
+      context: ./SubscriptionService
+    container_name: fitsync-subscription
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}"
+      SPRING_DATASOURCE_USERNAME: "${DB_USERNAME}"
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD}"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8761/eureka/"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      - eureka-server
+    restart: unless-stopped
+
+  attendance-service:
+    build:
+      context: ./AttendanceService
+    container_name: fitsync-attendance
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}"
+      SPRING_DATASOURCE_USERNAME: "${DB_USERNAME}"
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD}"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8761/eureka/"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      - eureka-server
+    restart: unless-stopped
+
+  trainer-service:
+    build:
+      context: ./Trainer-Service
+    container_name: fitsync-trainer
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}"
+      SPRING_DATASOURCE_USERNAME: "${DB_USERNAME}"
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD}"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8761/eureka/"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      MEMBER_SERVICE_URL: "http://member-service:8082"
+    depends_on:
+      - eureka-server
+      - member-service
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ./Api-Gateway
+    container_name: fitsync-gateway
+    ports:
+      - "8086:8080"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8761/eureka/"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      JWT_SECRET: "${JWT_SECRET}"
+    depends_on:
+      - eureka-server
+      - auth-service
+      - member-service
+      - subscription-service
+      - attendance-service
+      - trainer-service
+    restart: unless-stopped

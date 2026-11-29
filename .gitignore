@@ -14,3 +14,14 @@
 # OS files
 .DS_Store
 Thumbs.db
+.env
+# Terraform sensitive files
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log
+database-backup/
+
+.env.cloud
