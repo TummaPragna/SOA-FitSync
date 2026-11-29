@@ -1,0 +1,142 @@
+
+services:
+  # PostgreSQL database
+  - type: pserv
+    name: fitsync-postgres
+    runtime: image
+    plan: starter
+    image:
+      url: docker.io/library/postgres:18
+    envVars:
+      - key: POSTGRES_DB
+        value: fitsync
+      - key: POSTGRES_USER
+        value: postgres
+      - key: POSTGRES_PASSWORD
+        sync: false
+    disk:
+      name: fitsync-postgres-data
+      mountPath: /var/lib/postgresql
+      sizeGB: 1
+
+  # Eureka Server
+  - type: pserv
+    name: eureka-server
+    runtime: docker
+    plan: starter
+    dockerContext: ./Eureka-Server
+    dockerfilePath: ./Eureka-Server/Dockerfile
+
+  # Authentication Service
+  - type: pserv
+    name: auth-service
+    runtime: docker
+    plan: starter
+    dockerContext: ./AuthService
+    dockerfilePath: ./AuthService/Dockerfile
+    envVars: &database
+      - key: SPRING_DATASOURCE_URL
+        value: jdbc:postgresql://fitsync-postgres:5432/fitsync
+      - key: SPRING_DATASOURCE_USERNAME
+        value: postgres
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+        value: http://eureka-server:8761/eureka/
+      - key: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+        value: "false"
+      - key: JWT_SECRET
+        sync: false
+
+  # Member Service
+  - type: pserv
+    name: member-service
+    runtime: docker
+    plan: starter
+    dockerContext: ./MemberService
+    dockerfilePath: ./MemberService/Dockerfile
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        value: jdbc:postgresql://fitsync-postgres:5432/fitsync
+      - key: SPRING_DATASOURCE_USERNAME
+        value: postgres
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+        value: http://eureka-server:8761/eureka/
+      - key: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+        value: "false"
+
+  # Subscription Service
+  - type: pserv
+    name: subscription-service
+    runtime: docker
+    plan: starter
+    dockerContext: ./SubscriptionService
+    dockerfilePath: ./SubscriptionService/Dockerfile
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        value: jdbc:postgresql://fitsync-postgres:5432/fitsync
+      - key: SPRING_DATASOURCE_USERNAME
+        value: postgres
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+        value: http://eureka-server:8761/eureka/
+      - key: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+        value: "false"
+
+  # Attendance Service
+  - type: pserv
+    name: attendance-service
+    runtime: docker
+    plan: starter
+    dockerContext: ./AttendanceService
+    dockerfilePath: ./AttendanceService/Dockerfile
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        value: jdbc:postgresql://fitsync-postgres:5432/fitsync
+      - key: SPRING_DATASOURCE_USERNAME
+        value: postgres
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+        value: http://eureka-server:8761/eureka/
+      - key: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+        value: "false"
+
+  # Trainer Service
+  - type: pserv
+    name: trainer-service
+    runtime: docker
+    plan: starter
+    dockerContext: ./Trainer-Service
+    dockerfilePath: ./Trainer-Service/Dockerfile
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        value: jdbc:postgresql://fitsync-postgres:5432/fitsync
+      - key: SPRING_DATASOURCE_USERNAME
+        value: postgres
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+        value: http://eureka-server:8761/eureka/
+      - key: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+        value: "false"
+      - key: MEMBER_SERVICE_URL
+        value: http://member-service:8082
+
+  # Public API Gateway
+  - type: web
+    name: fitsync-api-gateway
+    runtime: docker
+    plan: starter
+    dockerContext: ./Api-Gateway
+    dockerfilePath: ./Api-Gateway/Dockerfile
+    envVars:
+      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+        value: http://eureka-server:8761/eureka/
+      - key: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+        value: "false"
+      - key: JWT_SECRET
+        sync: false
