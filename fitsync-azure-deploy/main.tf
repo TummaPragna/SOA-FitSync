@@ -93,6 +93,7 @@ resource "azurerm_linux_virtual_machine" "fitsync" {
   location            = azurerm_resource_group.fitsync.location
   size                = "Standard_B2ms"
   admin_username      = var.admin_username
+  custom_data         = base64encode(file("${path.module}/cloud-init.yaml"))
 
   network_interface_ids = [
     azurerm_network_interface.fitsync.id
